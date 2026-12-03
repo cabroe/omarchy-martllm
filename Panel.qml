@@ -99,6 +99,8 @@ Panel {
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
+  readonly property real openPanelIndicatorWidth: pillRow.implicitWidth
+  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 
@@ -416,6 +418,7 @@ Panel {
       PlainText {
         visible: !root.vertical && root.barText !== ""
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: Math.max(1, Math.round(Style.spaceReal(1.5)))
         text: root.barText
         color: root.lowBalance ? root.urgent : button.foreground
         font.family: root.fontFamily
