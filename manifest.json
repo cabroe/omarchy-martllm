@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "martllm.usage",
+  "name": "MartLLM Usage",
+  "version": "1.0.0",
+  "author": "cabroe",
+  "license": "MIT",
+  "description": "Live MartLLM balance, API spend, token usage, savings, and analytics in an Omarchy bar widget and popup panel.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "activation": "on-demand",
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "MartLLM",
+    "description": "Prepaid balance, spend trends, savings, model breakdown, latency, and error statistics for your MartLLM account.",
+    "category": "AI",
+    "defaultSection": "right",
+    "allowMultiple": false,
+    "defaults": {
+      "autoRefresh": true,
+      "refreshMinutes": 5,
+      "defaultPeriod": "30",
+      "barDisplay": "balance",
+      "lowBalanceThreshold": 2,
+      "timezone": "",
+      "apiKeyFile": ""
+    },
+    "schema": [
+      {
+        "key": "autoRefresh",
+        "type": "boolean",
+        "label": "Automatic background refresh",
+        "defaultValue": true,
+        "description": "Periodically fetch balance and analytics from https://api.martllm.com in the background."
+      },
+      {
+        "key": "refreshMinutes",
+        "type": "integer",
+        "label": "Refresh interval (minutes)",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 5,
+        "description": "How often to poll MartLLM when automatic background refresh is enabled."
+      },
+      {
+        "key": "defaultPeriod",
+        "type": "enum",
+        "label": "Default analytics window",
+        "options": [
+          "1",
+          "7",
+          "30",
+          "90"
+        ],
+        "defaultValue": "30",
+        "description": "Initial number of days loaded for spend and usage analytics (1 = 24h)."
+      },
+      {
+        "key": "barDisplay",
+        "type": "enum",
+        "label": "Bar display mode",
+        "options": [
+          "balance",
+          "spend",
+          "icon"
+        ],
+        "defaultValue": "balance",
+        "description": "Show available balance, period spend, or only the MartLLM mark on horizontal bars."
+      },
+      {
+        "key": "lowBalanceThreshold",
+        "type": "integer",
+        "label": "Low balance alert (USD)",
+        "min": 0,
+        "max": 500,
+        "step": 1,
+        "defaultValue": 2,
+        "description": "Highlight the bar widget in urgent color when available USD balance is at or below this amount. Set 0 to disable."
+      },
+      {
+        "key": "timezone",
+        "type": "string",
+        "label": "Timezone (IANA)",
+        "defaultValue": "",
+        "description": "Optional IANA timezone (e.g. Europe/Berlin) so daily buckets start at your midnight. Leave empty to auto-detect."
+      },
+      {
+        "key": "apiKeyFile",
+        "type": "path",
+        "label": "API key file (optional)",
+        "defaultValue": "",
+        "description": "Optional file containing your MartLLM API key (ull_...). Falls back to the in-panel key, MARTLLM_API_KEY, and ~/.uberllm/key."
+      }
+    ]
+  }
+}

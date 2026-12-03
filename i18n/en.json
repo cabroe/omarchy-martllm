@@ -1,0 +1,119 @@
+{
+  "header.subtitleLoading": "Updating from MartLLM...",
+  "header.subtitleNoKey": "API key required",
+  "header.subtitleUpdated": "Updated %1",
+  "header.subtitleStale": "Offline · updated %1",
+  "header.subtitleReady": "Ready",
+  "header.refreshTooltip": "Refresh now (r)",
+  "header.keyTooltip": "Configure API key (a)",
+  "header.dashboardTooltip": "Open MartLLM Dashboard (d)",
+
+  "tooltip.balance": "Balance %1",
+  "tooltip.spend": "%1 spend %2",
+  "tooltip.saved": "Saved %1",
+
+  "status.justNow": "just now",
+  "status.minutesAgo": {
+    "one": "%1m ago",
+    "other": "%1m ago"
+  },
+  "status.hoursAgo": {
+    "one": "%1h ago",
+    "other": "%1h ago"
+  },
+
+  "key.title": "MARTLLM API KEY",
+  "key.hint": "Paste a MartLLM key (ull_...) to store privately (0600), or export MARTLLM_API_KEY / run npx martllm init.",
+  "key.placeholder": "ull_...",
+  "key.save": "Save",
+  "key.clear": "Remove",
+  "key.cancel": "Cancel",
+  "key.sourcePlugin": "Active source: saved in plugin",
+  "key.sourceEnv": "Active source: MARTLLM_API_KEY",
+  "key.sourceCli": "Active source: ~/.uberllm/key",
+  "key.sourceFile": "Active source: custom key file",
+  "key.sourceNone": "No key configured yet",
+
+  "balance.label": "AVAILABLE BALANCE",
+  "balance.total": "Total %1",
+  "balance.held": "Held %1",
+  "balance.lowWarning": "Low balance",
+  "balance.runwayEmpty": "Empty",
+  "balance.runwayUnderDay": "< 1 day left",
+  "balance.runwayOverYear": "> 1 year left",
+  "balance.runwayDays": {
+    "one": "~%1 day left",
+    "other": "~%1 days left"
+  },
+
+  "period.1": "24h",
+  "period.7": "7d",
+  "period.30": "30d",
+  "period.90": "90d",
+
+  "metric.spend": "SPEND",
+  "metric.saved": "SAVED",
+  "metric.requests": "REQUESTS",
+  "metric.tokens": "TOKENS",
+  "metric.vsPrevious": "vs prev",
+  "metric.offList": "%1 off list",
+  "metric.successRate": "%1 ok",
+  "metric.failedCount": {
+    "one": "%1 failed",
+    "other": "%1 failed"
+  },
+  "metric.cachedRate": "%1 cached",
+  "metric.tokenSplit": "%1 in · %2 out",
+
+  "chart.titleSpend": "SPEND OVER TIME",
+  "chart.titleRequests": "REQUESTS OVER TIME",
+  "chart.toggleSpend": "$",
+  "chart.toggleRequests": "Req",
+  "chart.empty": "No usage recorded in this window.",
+  "chart.barTooltip": "%1 · %2 · %3 req · %4 tok",
+
+  "tabs.models": "Models",
+  "tabs.breakdown": "Breakdown",
+  "tabs.performance": "Health",
+
+  "models.empty": "No model spend in this window.",
+  "models.meta": "%1 req · %2 tok",
+  "models.saved": "saved %1",
+
+  "breakdown.byKind": "BY TYPE",
+  "breakdown.byKey": "BY API KEY",
+  "breakdown.media": "MEDIA GENERATED",
+  "breakdown.empty": "No breakdown data available.",
+  "breakdown.requests": {
+    "one": "%1 req",
+    "other": "%1 req"
+  },
+  "breakdown.mediaMeta": "%1 outputs · %2",
+
+  "perf.speed": "SPEED & LATENCY",
+  "perf.ttft": "TTFT p50 / p95",
+  "perf.latency": "Latency p50 / p95",
+  "perf.tps": "Writing speed",
+  "perf.streamed": "Streaming share",
+  "perf.peak": "Busiest minute",
+  "perf.peakValue": "%1 req/min",
+  "perf.errors": "RECENT ERRORS",
+  "perf.noErrors": "No failed requests in this window.",
+  "perf.sideYou": "client",
+  "perf.sideUs": "provider",
+  "perf.errorCount": {
+    "one": "%1×",
+    "other": "%1×"
+  },
+
+  "error.missingKey": "Add your MartLLM API key to view live balance, costs, and analytics.",
+  "error.invalidKey": "MartLLM rejected the API key (401). Check or update your key.",
+  "error.rateLimited": "MartLLM rate limit reached (429). Retrying on next refresh.",
+  "error.network": "Could not reach api.martllm.com: %1",
+  "error.generic": "MartLLM error: %1",
+  "notice.limited": "Detailed analytics are catching up; totals remain live.",
+
+  "footer.auto": "Auto %1m",
+  "footer.manual": "Manual refresh",
+  "footer.hints": "r refresh · 1-4 range · a key"
+}

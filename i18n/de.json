@@ -1,0 +1,119 @@
+{
+  "header.subtitleLoading": "Wird von MartLLM aktualisiert...",
+  "header.subtitleNoKey": "API-Schlüssel erforderlich",
+  "header.subtitleUpdated": "Aktualisiert %1",
+  "header.subtitleStale": "Offline · aktualisiert %1",
+  "header.subtitleReady": "Bereit",
+  "header.refreshTooltip": "Jetzt aktualisieren (r)",
+  "header.keyTooltip": "API-Schlüssel einrichten (a)",
+  "header.dashboardTooltip": "MartLLM-Dashboard öffnen (d)",
+
+  "tooltip.balance": "Guthaben %1",
+  "tooltip.spend": "Kosten (%1) %2",
+  "tooltip.saved": "Gespart %1",
+
+  "status.justNow": "gerade eben",
+  "status.minutesAgo": {
+    "one": "vor %1 Min.",
+    "other": "vor %1 Min."
+  },
+  "status.hoursAgo": {
+    "one": "vor %1 Std.",
+    "other": "vor %1 Std."
+  },
+
+  "key.title": "MARTLLM API-SCHLÜSSEL",
+  "key.hint": "MartLLM-Schlüssel (ull_...) lokal speichern (0600), oder MARTLLM_API_KEY setzen bzw. npx martllm init nutzen.",
+  "key.placeholder": "ull_...",
+  "key.save": "Speichern",
+  "key.clear": "Entfernen",
+  "key.cancel": "Abbrechen",
+  "key.sourcePlugin": "Aktive Quelle: im Plugin gespeichert",
+  "key.sourceEnv": "Aktive Quelle: MARTLLM_API_KEY",
+  "key.sourceCli": "Aktive Quelle: ~/.uberllm/key",
+  "key.sourceFile": "Aktive Quelle: eigene Schlüsseldatei",
+  "key.sourceNone": "Noch kein Schlüssel hinterlegt",
+
+  "balance.label": "VERFÜGBARES GUTHABEN",
+  "balance.total": "Gesamt %1",
+  "balance.held": "Reserviert %1",
+  "balance.lowWarning": "Guthaben niedrig",
+  "balance.runwayEmpty": "Aufgebraucht",
+  "balance.runwayUnderDay": "< 1 Tag übrig",
+  "balance.runwayOverYear": "> 1 Jahr übrig",
+  "balance.runwayDays": {
+    "one": "ca. %1 Tag übrig",
+    "other": "ca. %1 Tage übrig"
+  },
+
+  "period.1": "24 Std.",
+  "period.7": "7 T.",
+  "period.30": "30 T.",
+  "period.90": "90 T.",
+
+  "metric.spend": "KOSTEN",
+  "metric.saved": "GESPART",
+  "metric.requests": "ANFRAGEN",
+  "metric.tokens": "TOKENS",
+  "metric.vsPrevious": "vs. Vorzeitraum",
+  "metric.offList": "%1 unter Liste",
+  "metric.successRate": "%1 OK",
+  "metric.failedCount": {
+    "one": "%1 Fehler",
+    "other": "%1 Fehler"
+  },
+  "metric.cachedRate": "%1 Cache",
+  "metric.tokenSplit": "%1 Ein · %2 Aus",
+
+  "chart.titleSpend": "KOSTENVERLAUF",
+  "chart.titleRequests": "ANFRAGENVERLAUF",
+  "chart.toggleSpend": "$",
+  "chart.toggleRequests": "Anfr.",
+  "chart.empty": "Keine Nutzung in diesem Zeitraum.",
+  "chart.barTooltip": "%1 · %2 · %3 Anfr. · %4 Tok",
+
+  "tabs.models": "Modelle",
+  "tabs.breakdown": "Aufschlüsselung",
+  "tabs.performance": "Status",
+
+  "models.empty": "Keine Modellkosten in diesem Zeitraum.",
+  "models.meta": "%1 Anfr. · %2 Tok",
+  "models.saved": "%1 gespart",
+
+  "breakdown.byKind": "NACH TYP",
+  "breakdown.byKey": "NACH API-SCHLÜSSEL",
+  "breakdown.media": "ERZEUGTE MEDIEN",
+  "breakdown.empty": "Keine Aufschlüsselung verfügbar.",
+  "breakdown.requests": {
+    "one": "%1 Anfr.",
+    "other": "%1 Anfr."
+  },
+  "breakdown.mediaMeta": "%1 Dateien · %2",
+
+  "perf.speed": "TEMPO & LATENZ",
+  "perf.ttft": "Erstes Wort p50 / p95",
+  "perf.latency": "Antwortzeit p50 / p95",
+  "perf.tps": "Ausgabegeschwindigkeit",
+  "perf.streamed": "Streaming-Anteil",
+  "perf.peak": "Spitzenminute",
+  "perf.peakValue": "%1 Anfr./Min.",
+  "perf.errors": "LETZTE FEHLER",
+  "perf.noErrors": "Keine fehlgeschlagenen Anfragen in diesem Zeitraum.",
+  "perf.sideYou": "Client",
+  "perf.sideUs": "Anbieter",
+  "perf.errorCount": {
+    "one": "%1×",
+    "other": "%1×"
+  },
+
+  "error.missingKey": "Hinterlege deinen MartLLM API-Schlüssel für Guthaben, Kosten und Statistiken.",
+  "error.invalidKey": "MartLLM hat den API-Schlüssel abgelehnt (401). Bitte Schlüssel prüfen.",
+  "error.rateLimited": "MartLLM Rate-Limit erreicht (429). Nächster Versuch beim nächsten Abruf.",
+  "error.network": "api.martllm.com nicht erreichbar: %1",
+  "error.generic": "MartLLM-Fehler: %1",
+  "notice.limited": "Detailstatistiken werden gerade nachberechnet; Summen sind aktuell.",
+
+  "footer.auto": "Auto %1 Min.",
+  "footer.manual": "Manuell",
+  "footer.hints": "r aktualisieren · 1-4 Zeitraum · a Schlüssel"
+}
