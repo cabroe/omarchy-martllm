@@ -403,7 +403,9 @@ Panel {
 
     Row {
       id: pillRow
-      anchors.centerIn: parent
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.verticalCenter: parent.verticalCenter
+      height: parent.height
       spacing: Style.space(5)
       scale: button.pressScale
 
@@ -418,7 +420,7 @@ Panel {
       PlainText {
         visible: !root.vertical && root.barText !== ""
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: Math.max(1, Math.round(Style.spaceReal(1.5)))
+        anchors.verticalCenterOffset: Math.max(2, Math.round(Style.spaceReal(2)))
         text: root.barText
         color: root.lowBalance ? root.urgent : button.foreground
         font.family: root.fontFamily
