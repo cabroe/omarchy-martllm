@@ -11,7 +11,12 @@ A native Omarchy shell bar widget and popup panel displaying live prepaid balanc
 - **Zeitraum-Auswahl** (`GET /v1/analytics`): `24h`, `7d`, `30d` und `90d` mit Vergleich zum Vorzeitraum.
 - **Kennzahlen-Kacheln**: Kosten + Trend vs. Vorzeitraum, Ersparnis ggü. Listenpreis, Anfragen + Erfolgsquote, Tokens + Cache-Anteil.
 - **Verlaufsdiagramm**: Interaktives Balkendiagramm (Kosten `$` oder Anfragen) pro Stunde (`24h`) bzw. pro Tag (`7d`/`30d`/`90d`) mit Hover-Tooltips.
+- **Live-Ticker (Keys → Modelle & aktive Modelle)**:
+  - **Ticker-Leiste** direkt im Panel (rotiert über aktive `Key → Modell`-Zuordnungen und erkannte Live-Deltas).
+  - **Live-Tab**: Zeigt pro API-Key, welches Modell gerade / in den letzten 24 Std. genutzt wird (inkl. Inline-Umbenennung von Key-UUIDs z. B. zu `Claude Code` oder `OpenCode`), alle aktuell genutzten Modelle inkl. zugeordneter Keys sowie einen Live-Feed der letzten Deltas & Anfragen.
+  - Optional auch direkt in der Statusleiste (`barDisplay: "balance+live"` oder `"live"`).
 - **Detail-Tabs**:
+  - **Live**: Aktive Keys → Modelle, genutzte Modelle (24h) und Live-Ticker-Feed.
   - **Modelle**: Top-Modelle nach Kosten, Anteil, Anfragen, Tokens und Ersparnis.
   - **Aufschlüsselung**: Kosten nach Typ (`text`, `image`, `video`, `audio`), API-Schlüssel und generierten Medien.
   - **Status / Health**: TTFT (`p50`/`p95`), Antwortzeit (`p50`/`p95`), Ausgabegeschwindigkeit (`tok/s`), Streaming-Anteil, Spitzenminute und letzte Fehler (`client` vs. `provider`).

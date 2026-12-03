@@ -32,6 +32,7 @@ Panel {
   // Settings from shell.json (defined in manifest.json barWidget.schema)
   readonly property bool autoRefreshEnabled: setting("autoRefresh", true) === true
   readonly property int refreshMinutes: Math.max(1, Math.min(60, parseInt(setting("refreshMinutes", 5), 10) || 5))
+  readonly property int liveRefreshSeconds: Math.max(15, Math.min(300, parseInt(setting("liveRefreshSeconds", 30), 10) || 30))
   readonly property string barDisplayMode: Model.validBarDisplay(setting("barDisplay", "balance"))
   readonly property real lowBalanceThreshold: Math.max(0, Number(setting("lowBalanceThreshold", 2)) || 0)
   readonly property string configuredTimezone: String(setting("timezone", "") || "").trim()
@@ -39,15 +40,22 @@ Panel {
 
   // Live plugin state
   property int periodDays: Model.validPeriodDays(setting("defaultPeriod", "30"))
-  property string activeTab: "models"     // "models" | "breakdown" | "performance"
+  property string activeTab: "live"       // "live" | "models" | "breakdown" | "performance"
   property string chartMetric: "spend"    // "spend" | "requests"
   property bool loading: false
   property bool editingKey: false
   property bool savingKey: false
   property string keyActionError: ""
+  property string editingKeyLabelId: ""
+  property string editingKeyLabelDraft: ""
+  property bool savingKeyLabel: false
 
   property var balance: null
   property var analytics: null
+  property var live: null
+  property var liveEvents: []
+  property var keyLabels: ({})
+  property int tickerIndex: 0
   property var runwayDays: null
   property string keySource: ""
   property bool hasSavedKey: false
@@ -58,10 +66,23 @@ Panel {
 
   readonly property bool hasKey: keySource !== "" || hasSavedKey || errorCode !== "missing_key"
   readonly property bool lowBalance: Model.isLowBalance(balance, lowBalanceThreshold)
-  readonly property bool hasAnyData: balance !== null || analytics !== null
+  readonly property bool hasAnyData: balance !== null || analytics !== null || live !== null
 
-  readonly property string barText: Model.barLabel(balance, analytics, barDisplayMode, Commons.I18n.formatNumber)
-  readonly property string barTooltip: Model.buildBarTooltip(balance, analytics, periodDays, strings.t, Commons.I18n.formatNumber)
+  readonly property var tickerItems: Model.buildTickerItems(live, liveEvents, strings.t, Commons.I18n.formatNumber)
+  readonly property var currentTickerItem: tickerItems.length > 0 ? tickerItems[tickerIndex % tickerItems.length] : null
+  readonly property bool anyActiveNow: {
+    if (liveEvents.length > 0) return true
+    if (live && live.keys) {
+      for (var i = 0; i < live.keys.length; i++) if (live.keys[i].activeNow) return true
+    }
+    if (live && live.models) {
+      for (var j = 0; j < live.models.length; j++) if (live.models[j].activeNow) return true
+    }
+    return false
+  }
+
+  readonly property string barText: Model.barLabel(balance, analytics, barDisplayMode, Commons.I18n.formatNumber, live)
+  readonly property string barTooltip: Model.buildBarTooltip(balance, analytics, periodDays, strings.t, Commons.I18n.formatNumber, live)
 
   readonly property var totals: analytics ? analytics.totals : null
   readonly property var previous: analytics ? analytics.previous : null
@@ -135,18 +156,54 @@ Panel {
     )
   }
 
+  function formatTimeOfDay(unixSec) {
+    if (!unixSec || unixSec <= 0) return ""
+    var locale = Qt.locale(Commons.I18n.formatLocale)
+    return new Date(unixSec * 1000).toLocaleTimeString(locale, "HH:mm")
+  }
+
+  function joinKeyNames(keyList) {
+    if (!Array.isArray(keyList) || keyList.length === 0) return ""
+    var names = []
+    for (var i = 0; i < keyList.length; i++) {
+      if (keyList[i] && keyList[i].displayName) names.push(keyList[i].displayName)
+    }
+    return names.join(", ")
+  }
+
   function setPeriod(days) {
     var next = Model.validPeriodDays(days)
     if (next === periodDays) return
     periodDays = next
-    refresh(true)
+    refresh(true, true)
   }
 
   function cycleTab(delta) {
-    var tabs = ["models", "breakdown", "performance"]
+    var tabs = ["live", "models", "breakdown", "performance"]
     var idx = tabs.indexOf(activeTab)
     if (idx < 0) idx = 0
     activeTab = tabs[clamp(idx + delta, 0, tabs.length - 1)]
+  }
+
+  function startEditingKeyLabel(keyId, currentLabel) {
+    editingKeyLabelId = String(keyId || "")
+    editingKeyLabelDraft = String(currentLabel || "")
+  }
+
+  function cancelEditingKeyLabel() {
+    editingKeyLabelId = ""
+    editingKeyLabelDraft = ""
+    Qt.callLater(function() {
+      if (panel.loadedContent) panel.loadedContent.forceActiveFocus()
+    })
+  }
+
+  function commitKeyLabel(keyId, rawLabel) {
+    if (!keyId || savingKeyLabel) return
+    savingKeyLabel = true
+    saveKeyLabelProc.pendingLabel = String(rawLabel || "").trim()
+    saveKeyLabelProc.command = ["python3", "-B", root.scriptPath, "set-key-label", "--key-id", String(keyId)]
+    saveKeyLabelProc.running = true
   }
 
   function openKeyDrawer() {
@@ -200,18 +257,28 @@ Panel {
     openUrlProc.running = true
   }
 
-  function refresh(force) {
+  function refresh(force, includeLive) {
+    var wantLive = includeLive === true
+      || root.opened
+      || root.live === null
+      || root.barDisplayMode === "live"
+      || root.barDisplayMode === "balance+live"
     if (fetchProc.running) {
-      if (force) pendingForceRefresh = true
+      if (force) {
+        pendingForceRefresh = true
+        pendingForceLive = pendingForceLive || wantLive
+      }
       return
     }
     pendingForceRefresh = false
+    pendingForceLive = false
     loading = true
     var cmd = [
       "python3", "-B", root.scriptPath, "fetch",
       "--days", String(root.periodDays),
       "--split", "model"
     ]
+    if (wantLive) cmd.push("--live")
     if (root.configuredTimezone !== "") {
       cmd.push("--tz")
       cmd.push(root.configuredTimezone)
@@ -225,6 +292,7 @@ Panel {
   }
 
   property bool pendingForceRefresh: false
+  property bool pendingForceLive: false
 
   function stateJson() {
     return JSON.stringify({
@@ -236,6 +304,7 @@ Panel {
       errorCode: root.errorCode,
       balance: root.balance,
       totals: root.totals,
+      live: root.live,
       runwayDays: root.runwayDays
     })
   }
@@ -244,17 +313,23 @@ Panel {
     if (opened) {
       nowMs = Date.now()
       var staleSec = fetchedAtSec > 0 ? ((nowMs / 1000) - fetchedAtSec) : 9999
-      if (!hasAnyData || staleSec > 30) refresh(false)
-    } else if (editingKey) {
-      editingKey = false
-      keyActionError = ""
+      if (!hasAnyData || live === null || staleSec > 20) refresh(false, true)
+    } else {
+      if (editingKey) {
+        editingKey = false
+        keyActionError = ""
+      }
+      if (editingKeyLabelId !== "") {
+        editingKeyLabelId = ""
+        editingKeyLabelDraft = ""
+      }
     }
   }
 
-  onConfiguredKeyFileChanged: refresh(true)
-  onConfiguredTimezoneChanged: refresh(true)
+  onConfiguredKeyFileChanged: refresh(true, true)
+  onConfiguredTimezoneChanged: refresh(true, true)
 
-  Component.onCompleted: refresh(false)
+  Component.onCompleted: refresh(false, true)
 
   // Periodic background refresh — explicitly controlled by the user's autoRefresh setting.
   Timer {
@@ -262,7 +337,25 @@ Panel {
     interval: root.refreshMinutes * 60 * 1000
     running: root.autoRefreshEnabled
     repeat: true
-    onTriggered: root.refresh(false)
+    onTriggered: root.refresh(false, false)
+  }
+
+  // Faster live ticker polling while the popup panel is open.
+  Timer {
+    id: livePollTimer
+    interval: root.liveRefreshSeconds * 1000
+    running: root.opened && root.hasKey
+    repeat: true
+    onTriggered: root.refresh(false, true)
+  }
+
+  // Rotate live ticker banner through active key->model entries.
+  Timer {
+    id: tickerRotateTimer
+    interval: 4000
+    running: root.opened && root.tickerItems.length > 1
+    repeat: true
+    onTriggered: root.tickerIndex = (root.tickerIndex + 1) % root.tickerItems.length
   }
 
   // Keep relative "Updated Xm ago" timestamps fresh while the panel is open.
@@ -284,10 +377,20 @@ Panel {
         root.hasSavedKey = parsed.hasSavedKey
         root.errorCode = parsed.errorCode
         root.errorMessage = parsed.error
+        if (parsed.keyLabels) root.keyLabels = parsed.keyLabels
 
         if (parsed.balance !== null) root.balance = parsed.balance
         if (parsed.analytics !== null) root.analytics = parsed.analytics
-        if (parsed.balance !== null || parsed.analytics !== null) {
+        if (parsed.live !== null) {
+          var prevLive = root.live
+          var deltaEvs = Model.diffLiveSnapshots(prevLive, parsed.live, parsed.fetchedAt || Math.floor(Date.now() / 1000))
+          if (deltaEvs.length > 0) {
+            root.liveEvents = Model.mergeLiveEvents(root.liveEvents, deltaEvs)
+            root.tickerIndex = 0
+          }
+          root.live = parsed.live
+        }
+        if (parsed.balance !== null || parsed.analytics !== null || parsed.live !== null) {
           root.runwayDays = parsed.runwayDays
           root.fetchedAtSec = parsed.fetchedAt > 0 ? parsed.fetchedAt : Math.floor(Date.now() / 1000)
           root.nowMs = Date.now()
@@ -298,7 +401,8 @@ Panel {
         }
 
         if (root.pendingForceRefresh) {
-          Qt.callLater(function() { root.refresh(false) })
+          var wantLive = root.pendingForceLive
+          Qt.callLater(function() { root.refresh(false, wantLive) })
         }
       }
     }
@@ -307,6 +411,30 @@ Panel {
         root.loading = false
         root.errorCode = "helper_failed"
         root.errorMessage = "Helper exited with status " + exitCode
+      }
+    }
+  }
+
+  Process {
+    id: saveKeyLabelProc
+    property string pendingLabel: ""
+    stdinEnabled: true
+    onStarted: {
+      write(pendingLabel + "\n")
+      pendingLabel = ""
+    }
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.savingKeyLabel = false
+        root.cancelEditingKeyLabel()
+        root.refresh(true, true)
+      }
+    }
+    onExited: function(exitCode) {
+      if (exitCode !== 0 && root.savingKeyLabel) {
+        root.savingKeyLabel = false
+        root.cancelEditingKeyLabel()
       }
     }
   }
@@ -448,10 +576,11 @@ Panel {
       property alias keyField: apiKeyInput
       implicitHeight: mainColumn.implicitHeight
       anchors.fill: parent
-      blocked: root.editingKey
+      blocked: root.editingKey || root.editingKeyLabelId !== ""
 
       onCloseRequested: {
-        if (root.editingKey) root.closeKeyDrawer()
+        if (root.editingKeyLabelId !== "") root.cancelEditingKeyLabel()
+        else if (root.editingKey) root.closeKeyDrawer()
         else root.close()
       }
       onTabRequested: function(direction) { root.switchPanel(direction) }
@@ -825,6 +954,93 @@ Panel {
             }
           }
 
+          // ---------- Live Ticker Banner ----------
+          BorderSurface {
+            visible: root.live !== null && root.currentTickerItem !== null
+            width: parent.width
+            implicitHeight: tickerBarRow.implicitHeight + Style.space(12)
+            radius: Style.cornerRadius
+            color: root.anyActiveNow ? Util.alpha(root.accent, 0.10) : root.subtleFill
+            borderSpec: root.anyActiveNow
+              ? Border.flat(Util.alpha(root.accent, 0.45), 1)
+              : Border.controlSpec("normal", root.foreground, root.accent)
+
+            Item {
+              id: tickerBarRow
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.leftMargin: Style.space(8)
+              anchors.rightMargin: Style.space(8)
+              implicitHeight: Math.max(tickerBadge.implicitHeight, tickerMainTxt.implicitHeight)
+
+              Row {
+                id: tickerBadge
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(5)
+
+                Rectangle {
+                  width: Style.space(6)
+                  height: width
+                  radius: width / 2
+                  anchors.verticalCenter: parent.verticalCenter
+                  color: (root.currentTickerItem && root.currentTickerItem.live) ? root.accent : root.dim
+
+                  SequentialAnimation on opacity {
+                    running: root.opened && root.anyActiveNow && !Style.reduceMotion
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 0.35; duration: Style.duration(900); easing.type: Easing.OutCubic }
+                    NumberAnimation { from: 0.35; to: 1.0; duration: Style.duration(900); easing.type: Easing.OutCubic }
+                  }
+                }
+
+                PlainText {
+                  text: strings.t("live.badge")
+                  color: root.anyActiveNow ? root.accent : root.dim
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                  font.bold: true
+                  anchors.verticalCenter: parent.verticalCenter
+                }
+              }
+
+              PlainText {
+                id: tickerMainTxt
+                text: root.currentTickerItem ? root.currentTickerItem.text : ""
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
+                anchors.left: tickerBadge.right
+                anchors.leftMargin: Style.space(8)
+                anchors.right: tickerCounter.visible ? tickerCounter.left : parent.right
+                anchors.rightMargin: tickerCounter.visible ? Style.space(6) : 0
+                anchors.verticalCenter: parent.verticalCenter
+              }
+
+              PlainText {
+                id: tickerCounter
+                visible: root.tickerItems.length > 1
+                text: ((root.tickerIndex % Math.max(1, root.tickerItems.length)) + 1) + "/" + root.tickerItems.length
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+              }
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                if (root.activeTab !== "live") root.activeTab = "live"
+                else if (root.tickerItems.length > 1) root.tickerIndex = (root.tickerIndex + 1) % root.tickerItems.length
+              }
+            }
+          }
+
           // ---------- Period Switcher ----------
           Item {
             visible: root.hasKey || root.hasAnyData
@@ -1062,7 +1278,7 @@ Panel {
 
           // ---------- Detail Tabs ----------
           ButtonGroup {
-            visible: root.analytics !== null
+            visible: root.analytics !== null || root.live !== null
             focusable: false
             foreground: root.foreground
             accent: root.accent
@@ -1070,11 +1286,422 @@ Panel {
             fontSize: Style.font.caption
             value: root.activeTab
             options: [
+              { value: "live", label: strings.t("tabs.live") },
               { value: "models", label: strings.t("tabs.models") },
               { value: "breakdown", label: strings.t("tabs.breakdown") },
               { value: "performance", label: strings.t("tabs.performance") }
             ]
             onChanged: function(val) { root.activeTab = val }
+          }
+
+          // ---------- Tab 0: Live Ticker (Keys -> Models & Active Models) ----------
+          Column {
+            visible: (root.analytics !== null || root.live !== null) && root.activeTab === "live"
+            width: parent.width
+            spacing: Style.space(10)
+
+            // Active Keys -> Models
+            Column {
+              width: parent.width
+              spacing: Style.space(6)
+
+              PanelSectionHeader {
+                text: strings.t("live.keysSection")
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+              }
+
+              PlainText {
+                visible: !root.live || root.live.keys.length === 0
+                text: strings.t("live.noKeys")
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+
+              Repeater {
+                model: root.live ? root.live.keys.slice(0, 6) : []
+
+                BorderSurface {
+                  id: keyCard
+                  required property var modelData
+                  readonly property bool isEditingThis: root.editingKeyLabelId === modelData.keyId
+                  width: parent.width
+                  implicitHeight: keyCardCol.implicitHeight + Style.space(12)
+                  radius: Style.cornerRadius
+                  color: modelData.activeNow ? Util.alpha(root.accent, 0.08) : root.subtleFill
+                  borderSpec: modelData.activeNow
+                    ? Border.flat(Util.alpha(root.accent, 0.42), 1)
+                    : Border.controlSpec("normal", root.foreground, root.accent)
+
+                  Column {
+                    id: keyCardCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Style.space(6)
+                    spacing: Style.space(4)
+
+                    Item {
+                      width: parent.width
+                      implicitHeight: Math.max(keyLeftRow.implicitHeight, keyRightRow.implicitHeight)
+
+                      Row {
+                        id: keyLeftRow
+                        anchors.left: parent.left
+                        anchors.right: keyRightRow.left
+                        anchors.rightMargin: Style.space(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Style.space(6)
+
+                        Rectangle {
+                          width: Style.space(6)
+                          height: width
+                          radius: width / 2
+                          anchors.verticalCenter: parent.verticalCenter
+                          color: keyCard.modelData.activeNow ? root.accent : (keyCard.modelData.recent ? root.foreground : root.dim)
+                        }
+
+                        PlainText {
+                          text: keyCard.modelData.displayName
+                          color: root.foreground
+                          font.family: root.fontFamily
+                          font.pixelSize: Style.font.bodySmall
+                          font.bold: true
+                          elide: Text.ElideRight
+                          width: Math.max(40, parent.width - Style.space(34))
+                          anchors.verticalCenter: parent.verticalCenter
+
+                          MouseArea {
+                            id: keyIdHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                          }
+
+                          PanelToolTip {
+                            visible: keyIdHover.containsMouse
+                            text: Model.sanitizePlainText(keyCard.modelData.keyId, 80)
+                            fontFamily: root.fontFamily
+                          }
+                        }
+                      }
+
+                      Row {
+                        id: keyRightRow
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Style.space(6)
+
+                        PlainText {
+                          text: keyCard.modelData.activeNow
+                            ? strings.t("live.activeNow")
+                            : (keyCard.modelData.recent ? strings.t("live.recent") : strings.t("live.today"))
+                          color: keyCard.modelData.activeNow ? root.accent : root.dim
+                          font.family: root.fontFamily
+                          font.pixelSize: Style.font.caption
+                          font.bold: keyCard.modelData.activeNow
+                          anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        PlainText {
+                          text: strings.t("live.keyMeta")
+                            .arg(root.formatCount(keyCard.modelData.requests))
+                            .arg(root.formatUsd(keyCard.modelData.costUsd, false))
+                          color: root.dim
+                          font.family: root.fontFamily
+                          font.pixelSize: Style.font.caption
+                          anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        PanelActionButton {
+                          iconText: "󰏫"
+                          tooltipText: strings.t("live.renameTooltip")
+                          foreground: keyCard.isEditingThis ? root.accent : root.dim
+                          fontFamily: root.fontFamily
+                          fontSize: Style.font.caption
+                          size: Style.space(18)
+                          onClicked: {
+                            if (keyCard.isEditingThis) root.cancelEditingKeyLabel()
+                            else root.startEditingKeyLabel(keyCard.modelData.keyId, keyCard.modelData.label)
+                          }
+                        }
+                      }
+                    }
+
+                    // Inline key rename editor
+                    Row {
+                      visible: keyCard.isEditingThis
+                      width: parent.width
+                      spacing: Style.space(4)
+
+                      TextField {
+                        id: labelField
+                        width: parent.width - saveLblBtn.implicitWidth - Style.space(4)
+                        placeholderText: strings.t("live.renamePlaceholder")
+                        text: root.editingKeyLabelDraft
+                        foreground: root.foreground
+                        accent: root.accent
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.caption
+                        verticalPadding: Style.space(3)
+                        onVisibleChanged: if (visible) { text = keyCard.modelData.label; forceActiveFocus(); selectAll() }
+                        Keys.onPressed: function(event) {
+                          if (event.key === Qt.Key_Escape) {
+                            root.cancelEditingKeyLabel()
+                            event.accepted = true
+                          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            root.commitKeyLabel(keyCard.modelData.keyId, labelField.text)
+                            event.accepted = true
+                          }
+                        }
+                      }
+
+                      Button {
+                        id: saveLblBtn
+                        text: strings.t("key.save")
+                        bordered: true
+                        foreground: root.foreground
+                        accent: root.accent
+                        fontFamily: root.fontFamily
+                        fontSize: Style.font.caption
+                        onClicked: root.commitKeyLabel(keyCard.modelData.keyId, labelField.text)
+                      }
+                    }
+
+                    // Models used by this key
+                    Column {
+                      visible: keyCard.modelData.models.length > 0
+                      width: parent.width
+                      spacing: Style.space(2)
+
+                      Repeater {
+                        model: keyCard.modelData.models.slice(0, 4)
+
+                        Item {
+                          required property var modelData
+                          width: parent.width
+                          implicitHeight: Math.max(kmName.implicitHeight, kmStats.implicitHeight)
+
+                          PlainText {
+                            id: kmName
+                            text: "\u2192 " + modelData.shortModel
+                            color: modelData.activeNow ? root.accent : root.foreground
+                            font.family: root.fontFamily
+                            font.pixelSize: Style.font.caption
+                            font.bold: modelData.activeNow
+                            elide: Text.ElideRight
+                            anchors.left: parent.left
+                            anchors.leftMargin: Style.space(10)
+                            anchors.right: kmStats.left
+                            anchors.rightMargin: Style.space(6)
+                          }
+
+                          PlainText {
+                            id: kmStats
+                            text: root.formatCount(modelData.requests) + " · " + root.formatUsd(modelData.costUsd, false)
+                            color: root.dim
+                            font.family: root.fontFamily
+                            font.pixelSize: Style.font.caption
+                            anchors.right: parent.right
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            PanelSeparator {
+              foreground: root.foreground
+            }
+
+            // Models currently / recently in use across all keys
+            Column {
+              width: parent.width
+              spacing: Style.space(6)
+
+              PanelSectionHeader {
+                text: strings.t("live.modelsSection")
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+              }
+
+              PlainText {
+                visible: !root.live || root.live.models.length === 0
+                text: strings.t("live.noModels")
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+
+              Repeater {
+                model: root.live ? root.live.models.slice(0, 8) : []
+
+                Column {
+                  required property var modelData
+                  width: parent.width
+                  spacing: Style.space(2)
+
+                  Item {
+                    width: parent.width
+                    implicitHeight: Math.max(lmLeft.implicitHeight, lmRight.implicitHeight)
+
+                    Row {
+                      id: lmLeft
+                      anchors.left: parent.left
+                      anchors.right: lmRight.left
+                      anchors.rightMargin: Style.space(6)
+                      spacing: Style.space(6)
+
+                      Rectangle {
+                        width: Style.space(6)
+                        height: width
+                        radius: width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: modelData.activeNow ? root.accent : (modelData.recent ? root.foreground : root.dim)
+                      }
+
+                      PlainText {
+                        text: modelData.shortModel
+                        color: modelData.activeNow ? root.accent : root.foreground
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.bodySmall
+                        font.bold: modelData.activeNow
+                        elide: Text.ElideRight
+                        width: Math.max(40, parent.width - Style.space(14))
+                      }
+                    }
+
+                    PlainText {
+                      id: lmRight
+                      text: strings.t("live.modelMeta")
+                        .arg(root.formatCount(modelData.requests))
+                        .arg(root.formatCount(modelData.totalTokens))
+                      color: root.dim
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.caption
+                      anchors.right: parent.right
+                    }
+                  }
+
+                  PlainText {
+                    visible: modelData.keys && modelData.keys.length > 0
+                    width: parent.width
+                    leftPadding: Style.space(12)
+                    text: strings.t("live.usedByKeys").arg(root.joinKeyNames(modelData.keys))
+                      + (modelData.tpsP50 > 0 ? (" · " + Model.formatTps(modelData.tpsP50, Commons.I18n.formatNumber)) : "")
+                    color: root.dim
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    elide: Text.ElideRight
+                  }
+                }
+              }
+            }
+
+            PanelSeparator {
+              foreground: root.foreground
+            }
+
+            // Live Ticker Feed (poll deltas + latest timestamped calls)
+            Column {
+              width: parent.width
+              spacing: Style.space(5)
+
+              PanelSectionHeader {
+                text: strings.t("live.feedSection")
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+              }
+
+              PlainText {
+                visible: root.liveEvents.length === 0 && (!root.live || root.live.recentCalls.length === 0)
+                text: strings.t("live.noFeed").arg(Commons.I18n.formatNumber(root.liveRefreshSeconds))
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
+                width: parent.width
+              }
+
+              Repeater {
+                model: root.liveEvents.slice(0, 6)
+
+                Item {
+                  required property var modelData
+                  width: parent.width
+                  implicitHeight: Math.max(evLeft.implicitHeight, evRight.implicitHeight)
+
+                  PlainText {
+                    id: evLeft
+                    text: root.formatTimeOfDay(modelData.t) + "  " + modelData.keyName + " \u2192 " + modelData.shortModel
+                    color: root.accent
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    font.bold: true
+                    elide: Text.ElideRight
+                    anchors.left: parent.left
+                    anchors.right: evRight.left
+                    anchors.rightMargin: Style.space(6)
+                  }
+
+                  PlainText {
+                    id: evRight
+                    text: strings.t("live.deltaLine")
+                      .arg(root.formatCount(modelData.deltaRequests))
+                      .arg(root.formatUsd(modelData.deltaCostUsd, false))
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    anchors.right: parent.right
+                  }
+                }
+              }
+
+              Repeater {
+                model: root.live ? root.live.recentCalls.slice(0, 5) : []
+
+                Item {
+                  required property var modelData
+                  width: parent.width
+                  implicitHeight: Math.max(rcLeft.implicitHeight, rcRight.implicitHeight)
+
+                  PlainText {
+                    id: rcLeft
+                    text: root.formatTimeOfDay(modelData.t) + "  " + modelData.shortModel
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    elide: Text.ElideRight
+                    anchors.left: parent.left
+                    anchors.right: rcRight.left
+                    anchors.rightMargin: Style.space(6)
+                  }
+
+                  PlainText {
+                    id: rcRight
+                    text: strings.t("live.callMeta")
+                      .arg(root.formatCount(modelData.inTokens))
+                      .arg(root.formatCount(modelData.outTokens))
+                      .arg(Model.formatLatencyMs(modelData.latencyMs, Commons.I18n.formatNumber))
+                    color: root.dim
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    anchors.right: parent.right
+                  }
+                }
+              }
+
+              PlainText {
+                text: strings.t("live.delayNote").arg(Commons.I18n.formatNumber(root.liveRefreshSeconds))
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
+                width: parent.width
+              }
+            }
           }
 
           // ---------- Tab 1: Models ----------

@@ -184,4 +184,60 @@ test("Panel.qml uses PlainText instead of bare Text elements", () => {
   assert.strictEqual(bareTextMatches.length, 0, "Panel.qml must use PlainText instead of bare Text {}")
 })
 
+test("normalizeLive, diffLiveSnapshots, and buildTickerItems track key->model activity safely", () => {
+  const prev = Model.normalizeLive({
+    latest_bucket_t: 1796335200,
+    keys: [
+      {
+        key_id: "986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded",
+        label: "Claude Code",
+        requests: 200,
+        cost_usd: 0.05,
+        active_now: true,
+        models: [
+          { model: "deepseek/deepseek-v4.1-flash-1017", requests: 200, cost_usd: 0.05, active_now: true }
+        ]
+      }
+    ],
+    models: [
+      { model: "deepseek/deepseek-v4.1-flash-1017", requests: 200, cost_usd: 0.05, active_now: true }
+    ]
+  }, {})
+
+  const next = Model.normalizeLive({
+    latest_bucket_t: 1796338800,
+    keys: [
+      {
+        key_id: "986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded",
+        label: "Claude Code <img src=x>",
+        requests: 205,
+        cost_usd: 0.052,
+        active_now: true,
+        models: [
+          { model: "deepseek/deepseek-v4.1-flash-1017", requests: 205, cost_usd: 0.052, active_now: true }
+        ]
+      }
+    ],
+    models: [
+      { model: "deepseek/deepseek-v4.1-flash-1017", requests: 205, cost_usd: 0.052, active_now: true }
+    ]
+  }, {})
+
+  assert.ok(!next.keys[0].displayName.includes("<"))
+  const deltas = Model.diffLiveSnapshots(prev, next, 1796338900)
+  assert.strictEqual(deltas.length, 1)
+  assert.strictEqual(deltas[0].deltaRequests, 5)
+  assert.ok(deltas[0].deltaCostUsd > 0.0019)
+
+  const ticker = Model.buildTickerItems(next, deltas, (k) => k)
+  assert.ok(ticker.length >= 1)
+  assert.strictEqual(ticker[0].live, true)
+  assert.ok(ticker[0].text.includes("deepseek-v4.1-flash-1017"))
+  assert.ok(!ticker[0].text.includes("<"))
+
+  const barLive = Model.barLabel({ availableUsd: 33.42 }, null, "balance+live", null, next)
+  assert.ok(barLive.includes("$33.42"))
+  assert.ok(barLive.includes("deepseek-v4.1-flash-1017"))
+})
+
 console.log(`\nAll ${passed} JS tests passed.`)

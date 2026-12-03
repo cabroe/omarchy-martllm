@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "martllm.usage",
   "name": "MartLLM Usage",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "cabroe",
   "license": "MIT",
-  "description": "Live MartLLM balance, API spend, token usage, savings, and analytics in an Omarchy bar widget and popup panel.",
+  "description": "Live MartLLM balance, API spend, token usage, savings, analytics, and key-to-model live ticker in an Omarchy bar widget and popup panel.",
   "kinds": [
     "bar-widget"
   ],
@@ -15,13 +15,14 @@
   },
   "barWidget": {
     "displayName": "MartLLM",
-    "description": "Prepaid balance, spend trends, savings, model breakdown, latency, and error statistics for your MartLLM account.",
+    "description": "Prepaid balance, spend trends, live key-to-model ticker, savings, model breakdown, latency, and error statistics for your MartLLM account.",
     "category": "AI",
     "defaultSection": "right",
     "allowMultiple": false,
     "defaults": {
       "autoRefresh": true,
       "refreshMinutes": 5,
+      "liveRefreshSeconds": 30,
       "defaultPeriod": "30",
       "barDisplay": "balance",
       "lowBalanceThreshold": 2,
@@ -47,6 +48,16 @@
         "description": "How often to poll MartLLM when automatic background refresh is enabled."
       },
       {
+        "key": "liveRefreshSeconds",
+        "type": "integer",
+        "label": "Live ticker interval (seconds)",
+        "min": 15,
+        "max": 300,
+        "step": 15,
+        "defaultValue": 30,
+        "description": "How often to refresh live key and model activity while the panel is open."
+      },
+      {
         "key": "defaultPeriod",
         "type": "enum",
         "label": "Default analytics window",
@@ -65,11 +76,13 @@
         "label": "Bar display mode",
         "options": [
           "balance",
+          "balance+live",
+          "live",
           "spend",
           "icon"
         ],
         "defaultValue": "balance",
-        "description": "Show available balance, period spend, or only the MartLLM mark on horizontal bars."
+        "description": "Show available balance, balance + active model, live key->model ticker, period spend, or only the MartLLM mark."
       },
       {
         "key": "lowBalanceThreshold",

@@ -128,7 +128,7 @@ class TestMartllmFetch(unittest.TestCase):
                 return {"balance_usd": 12.4, "held_usd": 0.35, "available_usd": 12.05}, 200, "", ""
             return {"totals": {"cost_usd": 3.5, "requests": 42}}, 200, "", ""
 
-        args = mock.MagicMock(days=7, tz="Europe/Berlin", split="model", key_file="")
+        args = mock.MagicMock(days=7, tz="Europe/Berlin", split="model", key_file="", live=False)
         with mock.patch.object(fetcher, "fetch_json_endpoint", side_effect=fake_fetch):
             res = fetcher.cmd_fetch(args)
         self.assertTrue(res["ok"])
@@ -138,10 +138,45 @@ class TestMartllmFetch(unittest.TestCase):
         self.assertNotIn("ull_valid_key_123456", json.dumps(res))
 
     def test_missing_key_returns_structured_response(self):
-        args = mock.MagicMock(days=30, tz="", split="model", key_file="")
+        args = mock.MagicMock(days=30, tz="", split="model", key_file="", live=False)
         res = fetcher.cmd_fetch(args)
         self.assertFalse(res["ok"])
         self.assertEqual(res["errorCode"], "missing_key")
+
+    def test_set_and_remove_key_label(self):
+        kid = "986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded"
+        res = fetcher.cmd_set_key_label(mock.MagicMock(key_id=kid, label="Claude Code <b>"))
+        self.assertTrue(res["ok"])
+        self.assertNotIn("<", res["label"])
+        labels = fetcher.load_key_labels()
+        self.assertEqual(labels[kid], res["label"])
+
+        # Empty label removes the alias
+        rem = fetcher.cmd_set_key_label(mock.MagicMock(key_id=kid, label=""))
+        self.assertTrue(rem["ok"])
+        self.assertNotIn(kid, fetcher.load_key_labels())
+
+    def test_build_live_activity_maps_keys_to_models(self):
+        day_model = {
+            "by_model": [{"name": "deepseek/v4", "requests": 12, "cost_usd": 0.02, "prompt_tokens": 1000, "completion_tokens": 200}],
+            "split": {"names": ["deepseek/v4"], "points": [{"t": 1796338800, "values": [0.02]}]},
+            "slowest": [{"t": 1796338900, "model": "deepseek/v4", "latency_ms": 900, "in": 500, "out": 100}],
+        }
+        day_key = {
+            "by_key": [{"name": "986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded", "requests": 12, "cost_usd": 0.02}],
+            "split": {"names": ["986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded"], "points": [{"t": 1796338800, "values": [0.02]}]},
+        }
+        key_details = {
+            "986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded": {
+                "by_model": [{"name": "deepseek/v4", "requests": 12, "cost_usd": 0.02}],
+                "split": {"names": ["deepseek/v4"], "points": [{"t": 1796338800, "values": [0.02]}]},
+            }
+        }
+        live = fetcher.build_live_activity(day_model, day_key, key_details, {"986d73b6-ef6b-4bc9-a8b1-ecb14adb7ded": "Claude"})
+        self.assertEqual(live["keys"][0]["label"], "Claude")
+        self.assertEqual(live["keys"][0]["primary_model"], "deepseek/v4")
+        self.assertTrue(live["keys"][0]["active_now"])
+        self.assertEqual(live["models"][0]["keys"][0]["label"], "Claude")
 
 
 if __name__ == "__main__":
